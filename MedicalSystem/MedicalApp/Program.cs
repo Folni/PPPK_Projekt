@@ -6,7 +6,7 @@ using MyORM.Migrations;
 
 // ─── Connection string ────────────────────────────────────────────────────────
 const string connectionString =
-    "Host=localhost;Port=5433;Database=medical_db;Username=admin;Password=lozinka;";
+    "Host=localhost;Port=5433;Database=medical_db;Username=admin;Password=admin123;";
 
 Console.WriteLine("╔════════════════════════════════════════════╗");
 Console.WriteLine("║        MEDICINSKI SUSTAV  v1.0             ║");
@@ -14,7 +14,7 @@ Console.WriteLine("║     Powered by MyORM (vlastiti ORM)        ║");
 Console.WriteLine("╚════════════════════════════════════════════╝");
 Console.WriteLine();
 
-// ─── Initialise DB context ────────────────────────────────────────────────────
+// ─── Initialise DB context ───────────────────────────────────────────────────
 using var db = new MedicalDbContext(connectionString);
 
 // ─── Run migrations ───────────────────────────────────────────────────────────
@@ -44,7 +44,7 @@ while (true)
     Console.WriteLine("  [2] Povijest bolesti");
     Console.WriteLine("  [3] Recepti i lijekovi");
     Console.WriteLine("  [4] Lijekovi");
-    Console.WriteLine("  [5] Specijalisti»ki pregledi");
+    Console.WriteLine("  [5] Specijalistički pregledi");
     Console.WriteLine("  [6] Prikaz liječnika");
     Console.WriteLine("  [7] Migracije (napredno)");
     Console.WriteLine("  [0] Izlaz");

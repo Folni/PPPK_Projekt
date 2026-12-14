@@ -1,100 +1,106 @@
-# MedicalSystem – Vlastiti ORM (PPPK Projektni Zadatak)
+# MedicalSystem - Custom ORM (PPPK Project Task)
 
-## Tehnologije
-- **C# / .NET 8** – programski jezik
-- **PostgreSQL 16** – relacijska baza podataka (pokrenuta kao Docker kontejner)
-- **Npgsql** – low-level PostgreSQL driver (ORM NIJE koristio Entity Framework)
-- **MyORM** – vlastita implementacija ORM biblioteke
+## Technologies
 
----
+- **C# / .NET 10** - application language and runtime
+- **PostgreSQL 16** - relational database running in Docker
+- **Npgsql** - PostgreSQL database driver
+- **MyORM** - custom ORM library that does not use Entity Framework
 
-## Struktura projekta
+## Project Structure
 
-```
+```text
 MedicalSystem/
-├── docker-compose.yml          # PostgreSQL kontejner
+├── docker-compose.yml          # PostgreSQL container
 ├── MedicalSystem.sln
 │
-├── MyORM/                      ← Vlastita ORM biblioteka
+├── MyORM/                      # Custom ORM library
 │   ├── Attributes/
-│   │   ├── TableAttribute.cs       # Mapiranje klase → tablica
-│   │   ├── ColumnAttribute.cs      # Mapiranje property → kolona (NULL, UNIQUE, DEFAULT)
-│   │   ├── PrimaryKeyAttribute.cs  # PK + auto-increment
-│   │   ├── ForeignKeyAttribute.cs  # FK veze između tablica
-│   │   └── NavigationAttribute.cs  # Navigacijska svojstva (eager/lazy)
+│   │   ├── TableAttribute.cs
+│   │   ├── ColumnAttribute.cs
+│   │   ├── PrimaryKeyAttribute.cs
+│   │   ├── ForeignKeyAttribute.cs
+│   │   └── NavigationAttribute.cs
 │   ├── Core/
-│   │   ├── DbContext.cs            # Baza kontekst – konekcija, inicijalizacija DbSetova
-│   │   ├── DbSet.cs                # CRUD, filtriranje, sortiranje, eager loading
-│   │   └── ChangeTracker.cs        # Praćenje stanja objekata, detekcija promjena
+│   │   ├── DbContext.cs
+│   │   ├── DbSet.cs
+│   │   └── ChangeTracker.cs
 │   ├── Mapping/
-│   │   └── EntityMapper.cs         # Refleksija: klasa↔tablica, C#→SQL tipovi
+│   │   └── EntityMapper.cs
 │   ├── Migrations/
-│   │   └── MigrationEngine.cs      # Generiranje, primjena i rollback migracija
+│   │   └── MigrationEngine.cs
 │   └── Query/
-│       └── WhereExpressionVisitor.cs # Parsiranje LINQ izraza → SQL WHERE
+│       └── WhereExpressionVisitor.cs
 │
-└── MedicalApp/                 ← Konzolna aplikacija
+└── MedicalApp/                 # Console application
     ├── Data/
-    │   └── MedicalDbContext.cs     # Nasljeđuje DbContext, definira DbSetove
+    │   └── MedicalDbContext.cs
     ├── Models/
-    │   └── Models.cs               # Patient, Doctor, Medication, Prescription, ...
+    │   └── Models.cs
     ├── Repositories/
-    │   ├── PatientService.cs       # CRUD za pacijente
+    │   ├── PatientService.cs
     │   ├── MedicalHistoryService.cs
     │   ├── PrescriptionService.cs
     │   ├── MedicationService.cs
     │   └── AppointmentService.cs
     ├── Services/
-    │   ├── SeedService.cs          # Seed liječnika pri prvom pokretanju
-    │   └── ConsoleMenu.cs          # Helperi za konzolni UI
-    └── Program.cs                  # Entry point, main menu
+    │   ├── SeedService.cs
+    │   └── ConsoleMenu.cs
+    └── Program.cs
 ```
 
----
+## Running the System
 
-## Pokretanje
+### 1. Prerequisites
 
-### 1. Preduvjeti
-- [.NET 8 SDK](https://dotnet.microsoft.com/download)
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+- .NET 10 SDK
+- Docker Desktop
 
-### 2. Pokretanje PostgreSQL-a
+### 2. Start PostgreSQL
+
 ```bash
 docker compose up -d
 ```
 
-Provjeri radi li:
+Verify that the container is running:
+
 ```bash
 docker ps
 ```
 
-### 3. Pokretanje aplikacije
+### 3. Run the application
+
 ```bash
 cd MedicalApp
 dotnet run
 ```
 
-Aplikacija automatski:
-1. Spaja se na PostgreSQL
-2. Generira i primjenjuje migracije (kreira tablice ako ne postoje)
-3. Seeda početne liječnike (samo pri prvom pokretanju)
-4. Otvara konzolni izbornik
+At startup, the application:
 
----
+1. connects to PostgreSQL;
+2. generates and applies migrations;
+3. creates initial doctor records if needed;
+4. opens the interactive console menu.
 
-## Ključni koncepti ORM-a
+## Key ORM Features
 
-### Refleksija (EntityMapper.cs)
+### Reflection-based Mapping
+
+`EntityMapper` reads entity metadata at runtime and uses it to generate SQL.
+
 ```csharp
-// Čita metapodatke klase u runtime i gradi SQL
 var tableAttr = type.GetCustomAttribute<TableAttribute>();
 var properties = type.GetProperties(BindingFlags.Public | BindingFlags.Instance);
 ```
 
-### Atributi (deklarativno mapiranje)
+### Declarative Attributes
+
+Classes and properties are mapped using custom attributes:
+
 ```csharp
 [Table("patients")]
-public class Patient {
+public class Patient
+{
     [PrimaryKey(AutoIncrement = true)]
     [Column("id")]
     public int Id { get; set; }
@@ -104,60 +110,62 @@ public class Patient {
 }
 ```
 
-### Expression parsing – WHERE klauzula
+### LINQ Expression Parsing
+
+LINQ expressions are converted into SQL `WHERE` clauses.
+
 ```csharp
-// LINQ izraz → SQL WHERE (WhereExpressionVisitor.cs)
 var patients = db.Patients
     .Where(p => p.LastName.Contains("Horvat") && p.Gender == "M")
     .OrderBy(p => p.DateOfBirth)
     .ToList();
-// Generira: WHERE (last_name ILIKE '%Horvat%') AND (gender = 'M') ORDER BY date_of_birth
 ```
 
-### ChangeTracker – automatska detekcija promjena
-```csharp
-// ChangeTracker sprema snapshot pri dohvatu
-var patient = db.Patients.FirstOrDefault(p => p.Id == 1);
-patient.FirstName = "Novo ime"; // promjena
+This generates a query with filtering and ordering based on the entity metadata.
 
-// Update generira SAMO promijenjene kolone:
-// UPDATE patients SET first_name = 'Novo ime' WHERE id = 1
+### Change Tracking
+
+The change tracker stores a snapshot when an entity is loaded. Calling `Update` then sends only changed columns.
+
+```csharp
+var patient = db.Patients.FirstOrDefault(p => p.Id == 1);
+patient.FirstName = "New name";
+
 db.Patients.Update(patient);
 ```
 
 ### Eager Loading
+
+Related entities can be loaded explicitly using `Include`:
+
 ```csharp
-// Include učitava povezane entitete u istom upitu
 var prescriptions = db.Prescriptions
     .Where(p => p.PatientId == patientId)
-    .Include("Medication")  // → dodatni SELECT JOIN
+    .Include("Medication")
     .ToList();
 ```
 
-### Migracije
+### Migrations
+
+The migration engine compares database metadata with the entity definitions and can generate, apply, and roll back schema changes.
+
 ```csharp
-// MigrationEngine uspoređuje information_schema s definicijama klasa
-// i generira ALTER TABLE naredbe za razlike
-migrationEngine.Apply("MigrationName_v1", entityTypes);
-migrationEngine.Rollback(); // vraća zadnju migraciju unazad
+migrationEngine.Apply("InitialMigration_v1", MedicalDbContext.AllEntityTypes);
+migrationEngine.Rollback();
 ```
 
----
-
-## Eager vs Lazy Loading
+## Eager Loading vs. Lazy Loading
 
 | | Eager Loading | Lazy Loading |
 |---|---|---|
-| **Kada** | Odmah pri dohvatu | Pri prvom pristupu property |
-| **SQL upita** | 2 (main + related) | N+1 problem |
-| **Koristi se** | `.Include("Property")` | Automatski, transparentno |
-| **Nedostatak** | Može učitati nepotrebne podatke | N+1 problem kod kolekcija |
+| When it occurs | Immediately with the main query | On first access to a navigation property |
+| SQL queries | Main query plus related queries | May cause the N+1 problem |
+| Usage | `.Include("Property")` | Automatic and transparent |
+| Drawback | May load unnecessary data | N+1 problem for collections |
 
----
+## ACID Properties in PostgreSQL
 
-## ACID u PostgreSQL-u
-
-- **Atomicity** – WAL (Write-Ahead Log): sve promjene se bilježe prije izvršavanja
-- **Consistency** – constraints (FK, UNIQUE, NOT NULL) provjeravaju integritet
-- **Isolation** – MVCC (Multi-Version Concurrency Control): čitanje ne blokira pisanje
-- **Durability** – Checkpointer periodično upisuje WAL na disk; Vacuum čisti stare verzije redova
+- **Atomicity** - PostgreSQL uses a Write-Ahead Log (WAL) to keep transaction changes consistent.
+- **Consistency** - constraints such as primary keys, foreign keys, `UNIQUE`, and `NOT NULL` enforce integrity.
+- **Isolation** - MVCC allows reads and writes to proceed without blocking each other in many scenarios.
+- **Durability** - WAL records and checkpointers ensure that committed changes can survive a database restart.

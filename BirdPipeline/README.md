@@ -1,167 +1,200 @@
-# BirdPipeline – PPPK Projektni Zadatak (Projekt 2)
+# BirdPipeline - PPPK Project Task (Project 2)
 
-## Tehnologije
-| Komponenta | Tehnologija |
+## Technologies
+
+| Component | Technology |
 |---|---|
-| Jezik | Python 3.11 |
-| Nerelacijska baza | MongoDB 7 (Docker) |
-| Object storage | MinIO (Docker, S3-kompatibilno) |
+| Language | Python 3.11 |
+| NoSQL database | MongoDB 7 (Docker) |
+| Object storage | MinIO (Docker, S3-compatible) |
 | Message broker | Apache Kafka (Docker) |
-| Orkestrator | Snakemake |
-| CI/CD | GitHub Actions (ručno okidanje) |
+| Orchestrator | Snakemake |
+| CI/CD | GitHub Actions (manual trigger) |
 
----
+## Pipeline Architecture
 
-## Arhitektura pipelinea
-
+```text
+aves.regoch.net ──> Step 1 ──> MongoDB (taxonomy)
+                                      |
+Kafka broker ──────> Step 2 ──> MongoDB (observations)
+                                      |
+audio/*.wav ───────> Step 3 ──> MinIO (audio + logs)
+                         └──> MongoDB (classifications)
+                                      |
+                      Step 4 ──> output/bird_report.csv
+                                      |
+                      Step 5 ──> output/bird_report.png
 ```
-aves.regoch.net ──► Step 1 ──► MongoDB (taxonomy)
-                                    │
-Kafka broker ────► Step 2 ──► MongoDB (observations)
-                                    │
-audio/*.wav ─────► Step 3 ──► MinIO (audio + logs)
-                           └──► MongoDB (classifications)
-                                    │
-                    Step 4 ──► output/bird_report.csv
-```
 
----
+## Setup and Running
 
-## Pokretanje
+### 1. Prerequisites
 
-### 1. Preduvjeti
 - Python 3.11+
 - Docker Desktop
+- Snakemake
 
-### 2. Pokreni servise
+### 2. Start the services
+
 ```bash
 docker compose up -d
 ```
 
-Provjeri:
+Verify that the containers are running:
+
 ```bash
 docker ps
-# trebaju biti pokrenuti: bird_mongodb, bird_minio, bird_kafka, bird_zookeeper
 ```
 
-### 3. Instaliraj Python pakete
+The following containers should be running:
+
+- `bird_mongodb`
+- `bird_minio`
+- `bird_kafka`
+- `bird_zookeeper`
+
+### 3. Install Python dependencies
+
 ```bash
 pip install -r requirements.txt
 pip install snakemake
 ```
 
-### 4. (Opcionalno) Seed Kafka poruka za testiranje
+### 4. (Optional) Seed Kafka messages for testing
+
 ```bash
 python scripts/step2_kafka.py --seed
 ```
 
-### 5. Pokretanje cijelog pipelinea
+### 5. Run the complete pipeline
+
 ```bash
 snakemake --cores 1
 ```
 
-### 6. Pokretanje s fuzzy filterom
+### 6. Run with a fuzzy species filter
+
 ```bash
 snakemake --cores 1 --config species_filter="Robin"
-# ili
+```
+
+Or combine the filter with a custom threshold:
+
+```bash
 snakemake --cores 1 --config species_filter="Parus" fuzzy_threshold=60
 ```
 
-### 7. Re-pokretanje (forsiraj sve korake)
+### 7. Force all steps to run again
+
 ```bash
 snakemake --cores 1 --forceall
 ```
 
----
+## Running Individual Steps
 
-## Pokretanje pojedinih koraka
 ```bash
-python scripts/step1_taxonomy.py    # Taksonomski podaci
-python scripts/step2_kafka.py       # Kafka opažanja
-python scripts/step3_audio.py       # Audio obrada
-python scripts/step4_report.py --filter "Robin"  # CSV izvješće
+python scripts/step1_taxonomy.py
+python scripts/step2_kafka.py
+python scripts/step3_audio.py
+python scripts/step4_report.py --filter "Robin"
+python scripts/step5_visualize.py
 ```
 
----
+## MinIO Console
 
-## MinIO konzola
-Otvori http://localhost:9001 u browseru.
+Open http://localhost:9001 in a browser.
+
 - Username: `minioadmin`
 - Password: `minioadmin`
 
----
-
 ## MongoDB
-Spoji se s bilo kojim MongoDB klientom (npr. MongoDB Compass):
-```
+
+Connect with a MongoDB client such as MongoDB Compass:
+
+```text
 mongodb://localhost:27017
 ```
-Database: `bird_pipeline`
-Collections: `taxonomy`, `observations`, `classifications`
 
----
+- Database: `bird_pipeline`
+- Collections: `taxonomy`, `observations`, `classifications`
 
 ## GitHub Actions
-Pipeline se može pokrenuti ručno:
-1. Idi na **Actions** tab u GitHub repozitoriju
-2. Odaberi **Bird Pipeline**
-3. Klikni **Run workflow**
-4. Upiši opcionalni `species_filter` i `fuzzy_threshold`
-5. CSV report je dostupan kao artifact nakon završetka
 
----
+The pipeline can be started manually:
 
-## Struktura projekta
-```
+1. Open the repository's **Actions** tab.
+2. Select **Bird Pipeline**.
+3. Click **Run workflow**.
+4. Enter an optional `species_filter` and `fuzzy_threshold`.
+5. Download the generated CSV report from the workflow artifacts.
+
+## Project Structure
+
+```text
 BirdPipeline/
 ├── docker-compose.yml          # MongoDB, MinIO, Kafka, Zookeeper
-├── config.yaml                 # Konfiguracija (URL-ovi, bucket nazivi, ...)
-├── requirements.txt            # Python ovisnosti
-├── Snakefile                   # Pipeline orkestrator
-├── audio/                      # Direktorij s audio datotekama (.wav, .mp3)
-├── output/                     # Generirana CSV izvješća
+├── config.yaml                 # URLs, bucket names, and other settings
+├── requirements.txt            # Python dependencies
+├── Snakefile                   # Pipeline orchestrator
+├── audio/                      # .wav and .mp3 audio files
+├── output/                     # Generated reports and visualizations
 ├── scripts/
-│   ├── utils.py                # Zajednički helperi (config, konekcije)
-│   ├── step1_taxonomy.py       # Dohvat taksonomskih podataka → MongoDB
-│   ├── step2_kafka.py          # Konzumiranje Kafka poruka → MongoDB
-│   ├── step3_audio.py          # Audio upload → MinIO, klasifikacija → MongoDB
-│   └── step4_report.py         # Generiranje CSV izvješća
+│   ├── utils.py                # Shared configuration and connection helpers
+│   ├── step1_taxonomy.py       # Fetch taxonomy data into MongoDB
+│   ├── step2_kafka.py          # Consume Kafka observations into MongoDB
+│   ├── step3_audio.py          # Upload audio to MinIO and classifications to MongoDB
+│   ├── step4_report.py         # Generate a CSV report
+│   └── step5_visualize.py      # Generate a PNG visualization
 └── .github/
     └── workflows/
         └── pipeline.yml        # GitHub Actions workflow
 ```
 
----
+## Key Concepts
 
-## Ključni koncepti za obranu
+### MongoDB
 
-### MongoDB – zašto za ovaj projekt?
-- **Fleksibilna shema** – različita opažanja mogu imati različita biološka svojstva
-- **Dokumentni model** – svako opažanje je jedan dokument, nema JOIN-ova
-- Idealno za nestrukturirane/polu-strukturirane podatke
+MongoDB is suitable for this project because:
 
-### MinIO – što je i zašto?
-- **S3-kompatibilni object storage** – pohranjuje binarne datoteke (audio, JSON logovi)
-- Svaka datoteka je jedinstveno identificirana kombinacijom bucket + object name
-- Hash-based imenovanje osigurava idempotentnost (isti file = isti key)
-- Logovi klasifikacije bilježe cijeli request/response ciklus
+- It supports a flexible schema.
+- Each observation is stored as a document.
+- It is effective for semi-structured and unstructured data.
+- It reduces the need for complex joins in the reporting layer.
 
-### Kafka – message broker
-- **Publish/Subscribe** model – ornitolozi objavljuju opažanja, pipeline konzumira
-- `auto_offset_reset='earliest'` – čita od početka topica
-- `consumer_timeout_ms=5000` – staje nakon 5s bez novih poruka
-- Fleksibilni JSON payload – različiti ornitolozi šalju različita biološka polja
+### MinIO
 
-### Fuzzy string matching
-- Koristi **Levenshtein distance** za uspoređivanje stringova
-- `fuzz.ratio` – puna usporedba
-- `fuzz.partial_ratio` – substring matching
-- `fuzz.token_sort_ratio` – ignorira redoslijed riječi
-- Threshold 70 = 70% sličnosti potrebno za match
-- Primjer: `"Robin"` će matchati `"European Robin"` i `"American Robin"`
+MinIO provides S3-compatible object storage for:
 
-### Snakemake orkestrator
-- Definira **DAG** (directed acyclic graph) ovisnosti između koraka
-- Koraci se izvršavaju samo ako su inputi noviji od outputa
-- `--forceall` forsi re-izvršavanje svih koraka
-- `touch()` kreira sentinel datoteke za praćenje završenosti
+- Binary audio files
+- Classification request and response logs
+
+Each file is identified by a bucket and object name. Hash-based object names provide idempotence: the same file produces the same key.
+
+### Kafka
+
+Kafka is used as a publish/subscribe message broker:
+
+- Ornithologists publish observation events.
+- The pipeline consumes those events from a topic.
+- JSON payloads can contain different biological fields.
+- The consumer starts from the earliest available message.
+
+### Fuzzy String Matching
+
+The report uses Levenshtein-based matching for species names:
+
+- `fuzz.ratio` compares complete strings.
+- `fuzz.partial_ratio` allows substring matches.
+- `fuzz.token_sort_ratio` ignores word order.
+- A threshold of 70 means that 70% similarity is required.
+
+For example, `Robin` can match `European Robin` or `American Robin`.
+
+### Snakemake
+
+Snakemake orchestrates the pipeline as a directed acyclic graph (DAG):
+
+- Rules describe dependencies and outputs.
+- A step runs only when its inputs are newer than its outputs.
+- `--forceall` forces every step to run.
+- Sentinel files created with `touch()` track completed steps.
